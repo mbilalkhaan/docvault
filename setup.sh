@@ -125,7 +125,7 @@ mode_choice=${mode_choice:-1}
 
 if [ "$mode_choice" = "2" ]; then
   echo -e "\n${YELLOW}Setting up RunPod mode...${NC}"
-  cp litellm/config.runpod.yaml litellm/config.yaml
+  cp litellm/config.runpod.yaml litellm/config.yaml 2>/dev/null || true
   echo ""
   read -rp "  RunPod API Key: " runpod_key
   read -rp "  RunPod 7B Endpoint ID: " endpoint_7b
@@ -148,7 +148,7 @@ if [ "$mode_choice" = "2" ]; then
   echo -e "  ${GREEN}✓ RunPod mode configured${NC}"
 else
   echo -e "\n${YELLOW}Setting up Ollama (local) mode...${NC}"
-  # config.yaml already defaults to Ollama
+  cp litellm/config.ollama.yaml litellm/config.yaml 2>/dev/null || true
   if command -v ollama &>/dev/null; then
     echo -e "  ${GREEN}✓ Ollama detected${NC}"
     echo -e "  ${YELLOW}Pulling minicpm-v model (this may take a few minutes)...${NC}"
