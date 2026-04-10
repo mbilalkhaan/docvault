@@ -1,0 +1,33 @@
+# LiteLLM Configuration — RunPod Cloud GPU Mode
+# Uses RunPod serverless endpoints for fast, high-quality inference.
+#
+# Prerequisites:
+#   1. Create a RunPod account: https://runpod.io
+#   2. Deploy a serverless Qwen2.5-VL-7B endpoint
+#   3. (Optional) Deploy a Qwen2.5-VL-72B endpoint for escalation
+#   4. Set RUNPOD_API_KEY in your .env file
+#   5. Replace ENDPOINT_ID_7B (and ENDPOINT_ID_72B) below with your actual endpoint IDs
+#
+# To activate: cp litellm/config.runpod.yaml litellm/config.yaml
+
+model_list:
+- model_name: docvault-7b
+  litellm_params:
+    model: openai/qwen/qwen2.5-vl-7b-instruct
+    api_base: https://api.runpod.ai/v2/ENDPOINT_ID_7B/openai/v1
+    api_key: os.environ/RUNPOD_API_KEY
+
+# Uncomment for 72B escalation (higher accuracy, higher cost):
+# - model_name: docvault-72b
+#   litellm_params:
+#     model: openai/Qwen2.5-VL-72B-Instruct
+#     api_base: https://api.runpod.ai/v2/ENDPOINT_ID_72B/openai/v1
+#     api_key: os.environ/RUNPOD_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+router_settings:
+  num_retries: 3
+  timeout: 300
+  retry_after: 10

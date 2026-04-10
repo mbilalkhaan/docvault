@@ -1,0 +1,1323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocVault — Intelligent Document Vault</title>
+<style>
+  :root {
+    --bg: #0a0b10;
+    --bg-subtle: #0f1118;
+    --surface: rgba(22,25,37,0.7);
+    --surface-solid: #161925;
+    --surface-hover: rgba(30,34,50,0.8);
+    --border: rgba(255,255,255,0.06);
+    --border-light: rgba(255,255,255,0.1);
+    --primary: #6c63ff;
+    --primary-glow: rgba(108,99,255,0.3);
+    --primary-hover: #7b73ff;
+    --primary-dim: rgba(108,99,255,0.12);
+    --accent: #00d4aa;
+    --accent-dim: rgba(0,212,170,0.12);
+    --success: #22c55e;
+    --success-dim: rgba(34,197,94,0.12);
+    --warning: #f59e0b;
+    --warning-dim: rgba(245,158,11,0.12);
+    --danger: #ef4444;
+    --danger-dim: rgba(239,68,68,0.12);
+    --text: #eaedf3;
+    --text-secondary: #9ca3b4;
+    --text-dim: #5a6072;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --transition: 0.2s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Ambient background glow */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -40%;
+    left: -20%;
+    width: 80%;
+    height: 80%;
+    background: radial-gradient(circle, rgba(108,99,255,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -30%;
+    right: -20%;
+    width: 60%;
+    height: 60%;
+    background: radial-gradient(circle, rgba(0,212,170,0.04) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Header ─────────────────────── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    background: rgba(10,11,16,0.8);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .logo {
+    width: 36px;
+    height: 36px;
+    background: linear-gradient(135deg, var(--primary), var(--accent));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .brand h1 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, #fff 60%, var(--primary));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .brand span {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .topbar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .health-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: background var(--transition);
+  }
+  .health-dot.online { background: var(--success); box-shadow: 0 0 8px rgba(34,197,94,0.5); }
+  .health-dot.offline { background: var(--danger); }
+  .health-label {
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+  .version-badge {
+    font-size: 0.65rem;
+    color: var(--text-dim);
+    background: var(--border);
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  /* ── Layout ─────────────────────── */
+  .shell {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 28px 24px 48px;
+  }
+
+  /* ── Stats row ─────────────────── */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: border-color var(--transition);
+  }
+  .stat-card:hover { border-color: var(--border-light); }
+  .stat-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+  }
+  .stat-icon.docs { background: var(--primary-dim); }
+  .stat-icon.recent { background: var(--accent-dim); }
+  .stat-icon.review { background: var(--warning-dim); }
+  .stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .stat-label {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-top: 3px;
+  }
+
+  /* ── Tab Nav ────────────────────── */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 24px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 11px 16px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    position: relative;
+  }
+  .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .tab-btn.active {
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 2px 12px var(--primary-glow);
+  }
+  .tab-badge {
+    font-size: 0.65rem;
+    background: var(--warning);
+    color: #000;
+    padding: 1px 6px;
+    border-radius: 8px;
+    font-weight: 700;
+    min-width: 18px;
+    text-align: center;
+  }
+  .tab-btn.active .tab-badge { background: rgba(255,255,255,0.25); color: #fff; }
+
+  .tab-panel {
+    display: none;
+    animation: panelIn 0.3s ease;
+  }
+  .tab-panel.active { display: block; }
+  @keyframes panelIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* ── Upload Tab ─────────────────── */
+  .dropzone {
+    border: 2px dashed rgba(108,99,255,0.25);
+    border-radius: var(--radius);
+    padding: 56px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all var(--transition);
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    position: relative;
+    overflow: hidden;
+  }
+  .dropzone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, var(--primary-dim) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .dropzone:hover::before, .dropzone.dragover::before { opacity: 1; }
+  .dropzone:hover { border-color: var(--primary); }
+  .dropzone.dragover {
+    border-color: var(--primary);
+    transform: scale(1.005);
+    box-shadow: 0 0 40px var(--primary-glow);
+  }
+
+  .drop-icon {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    margin: 0 auto 20px;
+    background: linear-gradient(135deg, var(--primary-dim), rgba(0,212,170,0.08));
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+  }
+  .drop-icon::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 24px;
+    border: 1px solid var(--primary-dim);
+    animation: pulse-ring 3s ease infinite;
+  }
+  @keyframes pulse-ring {
+    0%, 100% { opacity: 0.3; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(1.06); }
+  }
+
+  .dropzone h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+    position: relative;
+  }
+  .dropzone p {
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+    position: relative;
+  }
+  .dropzone input { display: none; }
+  .browse-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 20px;
+    padding: 10px 24px;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+    box-shadow: 0 2px 12px var(--primary-glow);
+  }
+  .browse-btn:hover { background: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 4px 20px var(--primary-glow); }
+  .supported-types {
+    position: relative;
+    margin-top: 14px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .type-pill {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    background: rgba(255,255,255,0.04);
+    padding: 3px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+
+  /* File list */
+  .file-list {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .file-card {
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    animation: panelIn 0.3s ease;
+    transition: border-color var(--transition);
+  }
+  .file-card:hover { border-color: var(--border-light); }
+
+  .file-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .file-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+  .file-icon.pdf { background: rgba(239,68,68,0.12); }
+  .file-icon.img { background: rgba(108,99,255,0.12); }
+  .file-icon.other { background: rgba(255,255,255,0.06); }
+  .file-info { flex: 1; min-width: 0; }
+  .file-name {
+    font-weight: 500;
+    font-size: 0.88rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .file-size { color: var(--text-dim); font-size: 0.72rem; margin-top: 2px; }
+  .file-status {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .status-uploading { color: var(--primary); background: var(--primary-dim); }
+  .status-processing { color: var(--accent); background: var(--accent-dim); }
+  .status-filed { color: var(--success); background: var(--success-dim); }
+  .status-review { color: var(--warning); background: var(--warning-dim); }
+  .status-duplicate { color: var(--warning); background: var(--warning-dim); }
+  .status-error { color: var(--danger); background: var(--danger-dim); }
+
+  /* Progress bar */
+  .progress-track {
+    height: 3px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--primary), var(--accent));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+  .progress-bar.done { background: var(--success); }
+
+  /* Metadata grid */
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 20px;
+    font-size: 0.8rem;
+    padding: 12px 14px;
+    background: rgba(255,255,255,0.02);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .meta-grid dt { color: var(--text-dim); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; }
+  .meta-grid dd { color: var(--text); font-weight: 500; }
+
+  .error-msg {
+    color: var(--danger);
+    font-size: 0.8rem;
+    padding: 10px 14px;
+    background: var(--danger-dim);
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(239,68,68,0.15);
+  }
+
+  /* ── Chat Tab ───────────────────── */
+  .chat-container {
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 420px;
+  }
+  .chat-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .chat-header-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--primary-dim);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.9rem;
+  }
+  .chat-header h3 {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .chat-header p {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+  .chat-messages {
+    flex: 1;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    max-height: 400px;
+  }
+  .chat-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-dim);
+    font-size: 0.84rem;
+  }
+  .chat-empty-icon { font-size: 2rem; margin-bottom: 12px; display: block; }
+  .chat-examples {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 16px;
+  }
+  .chat-example {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all var(--transition);
+    color: var(--text-secondary);
+    text-align: left;
+  }
+  .chat-example:hover { border-color: var(--primary); color: var(--text); background: var(--primary-dim); }
+
+  .chat-bubble {
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: 0.86rem;
+    line-height: 1.55;
+    animation: panelIn 0.25s ease;
+    max-width: 85%;
+  }
+  .chat-user {
+    background: var(--primary);
+    color: #fff;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+  .chat-bot {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    color: var(--text);
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+  }
+  .chat-thinking {
+    color: var(--text-dim);
+    font-style: italic;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .typing-dots span {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    animation: bounce 1.4s infinite both;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+  .chat-docs {
+    margin-top: 10px;
+    padding: 10px 14px;
+    background: rgba(255,255,255,0.03);
+    border-radius: var(--radius-sm);
+    font-size: 0.78rem;
+    border: 1px solid var(--border);
+  }
+  .chat-docs a { color: var(--primary); text-decoration: none; font-weight: 500; }
+  .chat-docs a:hover { text-decoration: underline; }
+
+  .chat-input-row {
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    background: rgba(255,255,255,0.02);
+  }
+  .chat-input {
+    flex: 1;
+    padding: 10px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 0.86rem;
+    outline: none;
+    transition: border-color var(--transition);
+  }
+  .chat-input:focus { border-color: var(--primary); }
+  .chat-input::placeholder { color: var(--text-dim); }
+  .chat-send {
+    padding: 10px 20px;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .chat-send:hover { background: var(--primary-hover); }
+  .chat-send:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Review Tab ─────────────────── */
+  .review-empty {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--text-dim);
+    font-size: 0.84rem;
+  }
+  .review-empty-icon { font-size: 2.5rem; display: block; margin-bottom: 12px; }
+  .review-card {
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(245,158,11,0.15);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    margin-bottom: 12px;
+    animation: panelIn 0.3s ease;
+    transition: border-color var(--transition);
+  }
+  .review-card:hover { border-color: rgba(245,158,11,0.3); }
+  .review-card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .review-conf {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .review-conf svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  .review-conf circle.bg {
+    fill: none;
+    stroke: rgba(255,255,255,0.06);
+    stroke-width: 3;
+  }
+  .review-conf circle.fill {
+    fill: none;
+    stroke: var(--warning);
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 113;
+    stroke-dashoffset: 113;
+    transition: stroke-dashoffset 0.6s ease;
+  }
+  .review-card-title { flex: 1; min-width: 0; }
+  .review-card-title h4 {
+    font-size: 0.88rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .review-card-title span {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+  }
+  .review-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .review-meta-item {
+    font-size: 0.78rem;
+  }
+  .review-meta-item dt { color: var(--text-dim); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  .review-meta-item dd { color: var(--text); font-weight: 500; margin-top: 2px; }
+  .review-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .review-actions button {
+    padding: 8px 16px;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .review-actions button:hover { transform: translateY(-1px); }
+  .btn-approve { background: var(--success); color: #fff; }
+  .btn-approve:hover { box-shadow: 0 4px 12px rgba(34,197,94,0.3); }
+  .btn-correct { background: var(--primary); color: #fff; }
+  .btn-correct:hover { box-shadow: 0 4px 12px var(--primary-glow); }
+  .btn-dismiss { background: rgba(255,255,255,0.06); color: var(--text-secondary); border: 1px solid var(--border) !important; }
+  .btn-dismiss:hover { background: rgba(255,255,255,0.1); }
+
+  /* ── Correct Modal ─────────────── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface-solid);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+    width: 90%;
+    max-width: 400px;
+    animation: panelIn 0.25s ease;
+  }
+  .modal h3 { font-size: 1rem; margin-bottom: 18px; }
+  .modal label {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+  }
+  .modal input {
+    width: 100%;
+    padding: 10px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-size: 0.86rem;
+    margin-bottom: 14px;
+    outline: none;
+    transition: border-color var(--transition);
+  }
+  .modal input:focus { border-color: var(--primary); }
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 6px;
+  }
+  .modal-actions button {
+    padding: 9px 20px;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .modal-cancel { background: rgba(255,255,255,0.06); color: var(--text-secondary); }
+  .modal-submit { background: var(--primary); color: #fff; }
+
+  /* ── Footer ─────────────────────── */
+  .footer {
+    text-align: center;
+    padding: 20px;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    border-top: 1px solid var(--border);
+    margin-top: 32px;
+  }
+  .footer a { color: var(--primary); text-decoration: none; }
+  .footer a:hover { text-decoration: underline; }
+
+  /* ── Responsive ─────────────────── */
+  @media (max-width: 600px) {
+    .stats { grid-template-columns: 1fr; }
+    .review-meta { grid-template-columns: 1fr 1fr; }
+    .meta-grid { grid-template-columns: 1fr; }
+    .topbar-inner { padding: 12px 16px; }
+    .shell { padding: 20px 16px 40px; }
+    .dropzone { padding: 36px 20px; }
+    .chat-bubble { max-width: 95%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<nav class="topbar">
+  <div class="topbar-inner">
+    <div class="logo">🗄️</div>
+    <div class="brand">
+      <h1>DocVault</h1>
+      <span>Intelligent Document Vault</span>
+    </div>
+    <div class="topbar-right">
+      <span class="health-dot" id="health-dot"></span>
+      <span class="health-label" id="health-label">Connecting…</span>
+      <span class="version-badge">v0.5.0</span>
+    </div>
+  </div>
+</nav>
+
+<!-- Main shell -->
+<div class="shell">
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-icon docs">📁</div>
+      <div>
+        <div class="stat-value" id="stat-docs">—</div>
+        <div class="stat-label">Documents</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon recent">⚡</div>
+      <div>
+        <div class="stat-value" id="stat-recent">—</div>
+        <div class="stat-label">This Month</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon review">👁️</div>
+      <div>
+        <div class="stat-value" id="stat-review">—</div>
+        <div class="stat-label">Pending Review</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="upload" onclick="switchTab('upload')">
+      <span>📤</span> Upload
+    </button>
+    <button class="tab-btn" data-tab="chat" onclick="switchTab('chat')">
+      <span>🔍</span> Search
+    </button>
+    <button class="tab-btn" data-tab="review" onclick="switchTab('review')">
+      <span>📋</span> Review <span class="tab-badge" id="tab-review-badge" style="display:none">0</span>
+    </button>
+  </div>
+
+  <!-- Upload Panel -->
+  <div class="tab-panel active" id="panel-upload">
+    <div class="dropzone" id="dropzone">
+      <div class="drop-icon">📄</div>
+      <h2>Drop documents here</h2>
+      <p>They'll be classified, tagged, and filed automatically</p>
+      <button class="browse-btn" onclick="document.getElementById('file-input').click()">
+        <span>↑</span> Browse Files
+      </button>
+      <input type="file" id="file-input" multiple accept="image/*,.pdf">
+      <div class="supported-types">
+        <span class="type-pill">JPG / PNG</span>
+        <span class="type-pill">PDF</span>
+        <span class="type-pill">TIFF</span>
+        <span class="type-pill">WebP</span>
+        <span class="type-pill">BMP</span>
+      </div>
+    </div>
+    <div class="file-list" id="file-list"></div>
+  </div>
+
+  <!-- Chat Panel -->
+  <div class="tab-panel" id="panel-chat">
+    <div class="chat-container">
+      <div class="chat-header">
+        <div class="chat-header-icon">🤖</div>
+        <div>
+          <h3>Vault Search</h3>
+          <p>Ask questions about your documents in natural language</p>
+        </div>
+      </div>
+      <div class="chat-messages" id="chat-messages">
+        <div class="chat-empty">
+          <span class="chat-empty-icon">💬</span>
+          Ask anything about your documents
+          <div class="chat-examples">
+            <button class="chat-example" onclick="fillChat('Find my eye prescription')">Find my eye prescription</button>
+            <button class="chat-example" onclick="fillChat('When does my car insurance expire?')">When does my car insurance expire?</button>
+            <button class="chat-example" onclick="fillChat('Show me all medical documents')">Show me all medical documents</button>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" class="chat-input" id="chat-input" placeholder="Ask a question…" />
+        <button class="chat-send" id="chat-send" onclick="sendChat()">
+          <span>↗</span> Ask
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Review Panel -->
+  <div class="tab-panel" id="panel-review">
+    <div id="review-list">
+      <div class="review-empty">
+        <span class="review-empty-icon">⏳</span>
+        Loading review queue…
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    DocVault — AI-Powered Document Management &nbsp;·&nbsp; <a href="https://github.com" target="_blank">GitHub</a>
+  </div>
+</div>
+
+<!-- Correct Modal -->
+<div class="modal-overlay" id="correct-modal">
+  <div class="modal">
+    <h3>✏️ Correct Classification</h3>
+    <label for="modal-category">Category</label>
+    <input type="text" id="modal-category" placeholder="e.g. Medical" />
+    <label for="modal-subcategory">Subcategory</label>
+    <input type="text" id="modal-subcategory" placeholder="e.g. Vision & Eye Care" />
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeCorrectModal()">Cancel</button>
+      <button class="modal-submit" onclick="submitCorrection()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let currentCorrectId = null;
+
+// ── Tab navigation ──────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `panel-${tab}`));
+  if (tab === 'review') loadReviews();
+  if (tab === 'chat') document.getElementById('chat-input').focus();
+}
+
+// ── Health + Stats ──────────────────
+async function loadStats() {
+  // Health
+  try {
+    const r = await fetch(`${API}/health`);
+    const d = await r.json();
+    const dot = document.getElementById('health-dot');
+    const label = document.getElementById('health-label');
+    if (d.status === 'ok') {
+      dot.className = 'health-dot online';
+      label.textContent = 'Online';
+    } else {
+      dot.className = 'health-dot offline';
+      label.textContent = 'Offline';
+    }
+  } catch {
+    document.getElementById('health-dot').className = 'health-dot offline';
+    document.getElementById('health-label').textContent = 'Offline';
+  }
+
+  // Document count from Paperless
+  try {
+    const r = await fetch(`${API}/health`);
+    const d = await r.json();
+    // We'll get doc count from review endpoint for now
+  } catch {}
+
+  // Review count
+  try {
+    const r = await fetch(`${API}/review`);
+    const d = await r.json();
+    document.getElementById('stat-review').textContent = d.count || 0;
+    const badge = document.getElementById('tab-review-badge');
+    if (d.count > 0) {
+      badge.textContent = d.count;
+      badge.style.display = 'inline';
+    } else {
+      badge.style.display = 'none';
+    }
+  } catch {
+    document.getElementById('stat-review').textContent = '0';
+  }
+}
+
+// Stub stats that we can't easily get from current API
+document.getElementById('stat-docs').textContent = '—';
+document.getElementById('stat-recent').textContent = '—';
+loadStats();
+
+// ── Drag & Drop ─────────────────────
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+const fileList = document.getElementById('file-list');
+
+['dragenter','dragover'].forEach(e => dropzone.addEventListener(e, ev => {
+  ev.preventDefault(); dropzone.classList.add('dragover');
+}));
+['dragleave','drop'].forEach(e => dropzone.addEventListener(e, ev => {
+  ev.preventDefault(); dropzone.classList.remove('dragover');
+}));
+dropzone.addEventListener('drop', ev => handleFiles(ev.dataTransfer.files));
+fileInput.addEventListener('change', ev => { handleFiles(ev.target.files); fileInput.value = ''; });
+
+function handleFiles(files) { [...files].forEach(f => uploadFile(f)); }
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(1) + ' MB';
+}
+
+function fileIconData(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  if (ext === 'pdf') return { emoji: '📕', cls: 'pdf' };
+  if (['jpg','jpeg','png','webp','gif','bmp','tiff','tif'].includes(ext)) return { emoji: '🖼️', cls: 'img' };
+  return { emoji: '📄', cls: 'other' };
+}
+
+function createCard(file) {
+  const icon = fileIconData(file.name);
+  const card = document.createElement('div');
+  card.className = 'file-card';
+  card.innerHTML = `
+    <div class="file-header">
+      <div class="file-icon ${icon.cls}">${icon.emoji}</div>
+      <div class="file-info">
+        <div class="file-name">${file.name}</div>
+        <div class="file-size">${formatSize(file.size)}</div>
+      </div>
+      <span class="file-status status-uploading" data-status>Uploading…</span>
+    </div>
+    <div class="progress-track"><div class="progress-bar" data-bar></div></div>
+  `;
+  fileList.prepend(card);
+  return card;
+}
+
+let totalUploaded = 0;
+
+async function uploadFile(file) {
+  const card = createCard(file);
+  const bar = card.querySelector('[data-bar]');
+  const status = card.querySelector('[data-status]');
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const result = await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API}/process`);
+      xhr.upload.onprogress = e => {
+        if (e.lengthComputable) {
+          const pct = (e.loaded / e.total * 100);
+          bar.style.width = pct + '%';
+          if (pct >= 100) {
+            status.textContent = 'Processing…';
+            status.className = 'file-status status-processing';
+          }
+        }
+      };
+      xhr.onload = () => {
+        try { resolve({ status: xhr.status, data: JSON.parse(xhr.responseText) }); }
+        catch { reject(new Error(`Server returned ${xhr.status}`)); }
+      };
+      xhr.onerror = () => reject(new Error('Network error'));
+      xhr.send(form);
+    });
+
+    bar.style.width = '100%';
+
+    if (result.status === 200 && (result.data.status === 'filed' || result.data.status === 'needs_review')) {
+      bar.classList.add('done');
+      const isReview = result.data.status === 'needs_review';
+      status.textContent = isReview ? 'Needs Review' : 'Filed';
+      status.className = isReview ? 'file-status status-review' : 'file-status status-filed';
+
+      const m = result.data.metadata;
+      const meta = document.createElement('dl');
+      meta.className = 'meta-grid';
+      const fields = [
+        ['Category', `${m.category} / ${m.subcategory}`],
+        ['Vendor', m.vendor || '—'],
+        ['Date', m.document_date || '—'],
+        ['Amount', m.total_amount ? `$${m.total_amount.toFixed(2)}` : '—'],
+        ['Confidence', `${(m.confidence * 100).toFixed(0)}%`],
+        ['Filed As', m.suggested_filename || '—'],
+      ];
+      if (m.expiration_date) fields.push(['Expires', m.expiration_date]);
+      meta.innerHTML = fields.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+      card.appendChild(meta);
+
+      totalUploaded++;
+      loadStats();
+
+    } else if (result.status === 409) {
+      status.textContent = 'Duplicate';
+      status.className = 'file-status status-duplicate';
+      bar.style.width = '100%';
+      bar.style.background = 'var(--warning)';
+    } else {
+      throw new Error(result.data.detail || result.data.message || 'Unknown error');
+    }
+  } catch (err) {
+    status.textContent = 'Error';
+    status.className = 'file-status status-error';
+    bar.style.width = '100%';
+    bar.style.background = 'var(--danger)';
+    const errDiv = document.createElement('div');
+    errDiv.className = 'error-msg';
+    errDiv.textContent = err.message;
+    card.appendChild(errDiv);
+  }
+
+  setTimeout(() => {
+    const track = card.querySelector('.progress-track');
+    if (track) track.style.display = 'none';
+  }, 1500);
+}
+
+// ── Chat ────────────────────────────
+const chatInput = document.getElementById('chat-input');
+const chatSend = document.getElementById('chat-send');
+const chatMessages = document.getElementById('chat-messages');
+let chatStarted = false;
+
+function fillChat(text) {
+  chatInput.value = text;
+  chatInput.focus();
+}
+
+chatInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+
+async function sendChat() {
+  const question = chatInput.value.trim();
+  if (!question) return;
+
+  // Clear empty state on first message
+  if (!chatStarted) {
+    const empty = chatMessages.querySelector('.chat-empty');
+    if (empty) empty.remove();
+    chatStarted = true;
+  }
+
+  const userBubble = document.createElement('div');
+  userBubble.className = 'chat-bubble chat-user';
+  userBubble.textContent = question;
+  chatMessages.appendChild(userBubble);
+
+  const thinking = document.createElement('div');
+  thinking.className = 'chat-bubble chat-bot chat-thinking';
+  thinking.innerHTML = '<span class="typing-dots"><span></span><span></span><span></span></span> Searching your vault…';
+  chatMessages.appendChild(thinking);
+
+  chatInput.value = '';
+  chatSend.disabled = true;
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+
+  try {
+    const resp = await fetch(`${API}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }),
+    });
+    const data = await resp.json();
+    thinking.remove();
+
+    const botBubble = document.createElement('div');
+    botBubble.className = 'chat-bubble chat-bot';
+    botBubble.textContent = data.answer;
+
+    if (data.documents && data.documents.length > 0) {
+      const docsDiv = document.createElement('div');
+      docsDiv.className = 'chat-docs';
+      docsDiv.innerHTML = '<strong>📎 Documents found:</strong><br>' +
+        data.documents.map(d =>
+          `<a href="http://localhost:8000/documents/${d.id}/details" target="_blank">📄 ${d.title}</a>` +
+          (d.correspondent ? ` — ${d.correspondent}` : '') +
+          (d.created ? ` (${d.created.slice(0,10)})` : '')
+        ).join('<br>');
+      botBubble.appendChild(docsDiv);
+    }
+    chatMessages.appendChild(botBubble);
+  } catch (err) {
+    thinking.remove();
+    const errBubble = document.createElement('div');
+    errBubble.className = 'chat-bubble chat-bot';
+    errBubble.textContent = 'Sorry, something went wrong: ' + err.message;
+    chatMessages.appendChild(errBubble);
+  }
+
+  chatSend.disabled = false;
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+// ── Review Queue ────────────────────
+async function loadReviews() {
+  const list = document.getElementById('review-list');
+  try {
+    const r = await fetch(`${API}/review`);
+    const d = await r.json();
+    const badge = document.getElementById('tab-review-badge');
+
+    if (!d.items || d.items.length === 0) {
+      list.innerHTML = `
+        <div class="review-empty">
+          <span class="review-empty-icon">✅</span>
+          All clear — no documents pending review
+        </div>`;
+      badge.style.display = 'none';
+      document.getElementById('stat-review').textContent = '0';
+      return;
+    }
+
+    badge.textContent = d.items.length;
+    badge.style.display = 'inline';
+    document.getElementById('stat-review').textContent = d.items.length;
+
+    list.innerHTML = d.items.map(item => {
+      const confPct = ((item.confidence || 0) * 100).toFixed(0);
+      const offset = 113 - (113 * (item.confidence || 0));
+      return `
+        <div class="review-card" id="review-${item.id}">
+          <div class="review-card-header">
+            <div class="review-conf">
+              <svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="18"/><circle class="fill" cx="20" cy="20" r="18" style="stroke-dashoffset:${offset}"/></svg>
+              ${confPct}%
+            </div>
+            <div class="review-card-title">
+              <h4>${item.filename || 'Unknown file'}</h4>
+              <span>${item.created_at ? item.created_at.split('T')[0] : ''} · ${item.model_used || 'Unknown model'}</span>
+            </div>
+          </div>
+          <div class="review-meta">
+            <div class="review-meta-item"><dt>Category</dt><dd>${item.category || '—'}</dd></div>
+            <div class="review-meta-item"><dt>Subcategory</dt><dd>${item.subcategory || '—'}</dd></div>
+            <div class="review-meta-item"><dt>Vendor</dt><dd>${item.vendor || '—'}</dd></div>
+          </div>
+          <div class="review-actions">
+            <button class="btn-approve" onclick="reviewAction(${item.id},'approve')">✓ Approve</button>
+            <button class="btn-correct" onclick="openCorrectModal(${item.id})">✏️ Correct</button>
+            <button class="btn-dismiss" onclick="reviewAction(${item.id},'dismiss')">✕ Dismiss</button>
+          </div>
+        </div>`;
+    }).join('');
+  } catch (e) {
+    list.innerHTML = '<div class="review-empty"><span class="review-empty-icon">⚠️</span>Failed to load review queue</div>';
+  }
+}
+
+async function reviewAction(id, action) {
+  try {
+    await fetch(`${API}/review/${id}/${action}`, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}' });
+    const card = document.getElementById(`review-${id}`);
+    if (card) { card.style.opacity = '0'; card.style.transform = 'translateX(20px)'; setTimeout(() => { card.remove(); loadReviews(); }, 300); }
+    else loadReviews();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+function openCorrectModal(id) {
+  currentCorrectId = id;
+  document.getElementById('modal-category').value = '';
+  document.getElementById('modal-subcategory').value = '';
+  document.getElementById('correct-modal').classList.add('open');
+  document.getElementById('modal-category').focus();
+}
+
+function closeCorrectModal() {
+  document.getElementById('correct-modal').classList.remove('open');
+  currentCorrectId = null;
+}
+
+async function submitCorrection() {
+  const cat = document.getElementById('modal-category').value.trim();
+  const sub = document.getElementById('modal-subcategory').value.trim();
+  if (!cat || !sub) return;
+  try {
+    await fetch(`${API}/review/${currentCorrectId}/correct`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ category: cat, subcategory: sub })
+    });
+    closeCorrectModal();
+    loadReviews();
+  } catch (e) { alert('Error: ' + e.message); }
+}
+
+// Close modal on Escape or clicking overlay
+document.getElementById('correct-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeCorrectModal();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeCorrectModal();
+});
+
+// Initial load
+loadReviews();
+</script>
+</body>
+</html>

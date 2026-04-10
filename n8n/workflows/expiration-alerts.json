@@ -1,0 +1,73 @@
+{
+  "name": "DocVault Expiration Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Daily 8 AM UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://agent-worker:8001/alerts/check-and-notify",
+        "options": {}
+      },
+      "id": "check-alerts",
+      "name": "Check & Notify Expirations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://agent-worker:8001/hashes/cleanup",
+        "options": {}
+      },
+      "id": "hash-cleanup",
+      "name": "Cleanup Orphaned Hashes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [750, 300]
+    }
+  ],
+  "connections": {
+    "Daily 8 AM UTC": {
+      "main": [
+        [
+          {
+            "node": "Check & Notify Expirations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check & Notify Expirations": {
+      "main": [
+        [
+          {
+            "node": "Cleanup Orphaned Hashes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

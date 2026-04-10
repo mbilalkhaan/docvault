@@ -1,0 +1,32 @@
+# LiteLLM Configuration — Local Ollama Mode (Default)
+# Uses Ollama running on the host machine for inference.
+# No GPU cloud account needed — runs on CPU (slow) or local GPU.
+#
+# Prerequisites:
+#   1. Install Ollama: https://ollama.com/download
+#   2. Pull the model: ollama pull minicpm-v
+#   3. Ollama runs on host port 11434 by default
+#
+# For RunPod (cloud GPU) mode, see config.runpod.yaml
+
+model_list:
+- model_name: docvault-7b
+  litellm_params:
+    model: openai/minicpm-v
+    api_base: http://host.docker.internal:11434/v1
+    api_key: ollama
+
+# For 72B escalation with Ollama, uncomment and pull a larger model:
+# - model_name: docvault-72b
+#   litellm_params:
+#     model: openai/qwen2.5-vl:72b
+#     api_base: http://host.docker.internal:11434/v1
+#     api_key: ollama
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+
+router_settings:
+  num_retries: 3
+  timeout: 300
+  retry_after: 10

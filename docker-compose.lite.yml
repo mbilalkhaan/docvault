@@ -1,0 +1,97 @@
+# DocVault Lite — Minimal deployment (5 services)
+# Excludes: n8n (alerts), Ntfy (notifications), MinIO (object storage)
+# Usage: docker compose -f docker-compose.lite.yml up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  paperless-ngx:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PAPERLESS_DBHOST: postgres
+      PAPERLESS_DBNAME: ${POSTGRES_DB}
+      PAPERLESS_DBUSER: ${POSTGRES_USER}
+      PAPERLESS_DBPASS: ${POSTGRES_PASSWORD}
+      PAPERLESS_REDIS: redis://redis:6379
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD}
+      PAPERLESS_OCR_LANGUAGE: eng
+      PAPERLESS_URL: http://localhost:8000
+    volumes:
+      - ./data/paperless/media:/usr/src/paperless/media
+      - ./data/paperless/data:/usr/src/paperless/data
+      - ./data/paperless/consume:/usr/src/paperless/consume
+    ports:
+      - "8000:8000"
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    restart: unless-stopped
+    command: --config /app/config.yaml
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      RUNPOD_API_KEY: ${RUNPOD_API_KEY:-unused}
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml
+    ports:
+      - "4000:4000"
+
+  agent-worker:
+    build: ./agent
+    restart: unless-stopped
+    environment:
+      LITELLM_BASE_URL: http://litellm:4000/v1
+      LITELLM_API_KEY: ${LITELLM_MASTER_KEY}
+      PAPERLESS_URL: http://paperless-ngx:8000
+      PAPERLESS_TOKEN: ${PAPERLESS_TOKEN}
+      NTFY_URL: ""
+      NTFY_TOPIC: ""
+      INBOX_DIR: /watch/inbox
+      PROCESSED_DIR: /watch/processed
+      FAILED_DIR: /watch/failed
+      POLL_INTERVAL: "10"
+      MODEL_DEFAULT: docvault-7b
+      MODEL_ESCALATION: docvault-72b
+      CONFIDENCE_THRESHOLD: "0.80"
+      REVIEW_THRESHOLD: "0.80"
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    volumes:
+      - ./data/inbox:/watch/inbox
+      - ./data/processed:/watch/processed
+      - ./data/failed:/watch/failed
+    ports:
+      - "8001:8001"
+    depends_on:
+      - litellm
+      - paperless-ngx

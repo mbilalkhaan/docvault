@@ -1,0 +1,139 @@
+# DocVault — Full deployment (8 services)
+# Includes: AI agent, Paperless-ngx, LiteLLM, n8n (alerts), Ntfy (notifications), MinIO, PostgreSQL, Redis
+# Usage: docker compose up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - ./data/minio:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  paperless-ngx:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PAPERLESS_DBHOST: postgres
+      PAPERLESS_DBNAME: ${POSTGRES_DB}
+      PAPERLESS_DBUSER: ${POSTGRES_USER}
+      PAPERLESS_DBPASS: ${POSTGRES_PASSWORD}
+      PAPERLESS_REDIS: redis://redis:6379
+      PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
+      PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER}
+      PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD}
+      PAPERLESS_OCR_LANGUAGE: eng
+      PAPERLESS_URL: http://localhost:8000
+    volumes:
+      - ./data/paperless/media:/usr/src/paperless/media
+      - ./data/paperless/data:/usr/src/paperless/data
+      - ./data/paperless/consume:/usr/src/paperless/consume
+    ports:
+      - "8000:8000"
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    restart: unless-stopped
+    command: --config /app/config.yaml
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      RUNPOD_API_KEY: ${RUNPOD_API_KEY:-unused}
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml
+    ports:
+      - "4000:4000"
+
+  n8n:
+    image: n8nio/n8n
+    restart: unless-stopped
+    environment:
+      N8N_HOST: 0.0.0.0
+      N8N_PORT: 5678
+      N8N_PROTOCOL: http
+      WEBHOOK_URL: http://localhost:5678
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+      - ./data/paperless/consume:/watch/consume
+    ports:
+      - "5678:5678"
+
+  ntfy:
+    image: binwiederhier/ntfy
+    restart: unless-stopped
+    command: serve
+    volumes:
+      - ./data/ntfy:/var/lib/ntfy
+    ports:
+      - "8080:80"
+
+  agent-worker:
+    build: ./agent
+    restart: unless-stopped
+    environment:
+      LITELLM_BASE_URL: http://litellm:4000/v1
+      LITELLM_API_KEY: ${LITELLM_MASTER_KEY}
+      PAPERLESS_URL: http://paperless-ngx:8000
+      PAPERLESS_TOKEN: ${PAPERLESS_TOKEN}
+      NTFY_URL: http://ntfy:80
+      NTFY_TOPIC: docvault
+      INBOX_DIR: /watch/inbox
+      PROCESSED_DIR: /watch/processed
+      FAILED_DIR: /watch/failed
+      POLL_INTERVAL: "10"
+      MODEL_DEFAULT: docvault-7b
+      MODEL_ESCALATION: docvault-72b
+      CONFIDENCE_THRESHOLD: "0.80"
+      REVIEW_THRESHOLD: "0.80"
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    volumes:
+      - ./data/inbox:/watch/inbox
+      - ./data/processed:/watch/processed
+      - ./data/failed:/watch/failed
+    ports:
+      - "8001:8001"
+    depends_on:
+      - litellm
+      - paperless-ngx
+      - ntfy

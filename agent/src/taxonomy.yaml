@@ -1,0 +1,41 @@
+   categories:
+     Automotive:
+       - Service Records
+       - Parts & Accessories
+       - Registration & Title
+       - Insurance
+       - Tolls & Parking
+       - Fuel & Charging
+     Medical:
+       - Vision & Eye Care
+       - Lab Results
+       - Prescriptions
+       - Insurance Claims
+       - Dental
+       - Provider Receipts
+     Household:
+       - Appliance Warranties
+       - Manuals & Guides
+       - Utility Bills
+       - Home Insurance
+       - Maintenance & Repairs
+       - Property Tax
+     Financial:
+       - Tax Documents
+       - Bank Statements
+       - Investment Statements
+       - Retail Receipts
+       - Invoices
+       - Loan Documents
+     Legal:
+       - Contracts
+       - Identification Documents
+       - Certificates
+     Education:
+       - Tuition & Fees
+       - Transcripts & Records
+       - Financial Aid & Scholarships
+       - Diplomas & Degrees
+     Personal:
+       - Travel Documents
+       - Subscriptions & Memberships
